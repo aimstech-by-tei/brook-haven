@@ -1,0 +1,7 @@
+# Never convert line endings in documents and images
+*.pdf binary
+*.docx binary
+*.csv text eol=lf
+*.ico binary
+*.png binary
+*.jpg binary
