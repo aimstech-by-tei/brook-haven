@@ -6,6 +6,7 @@ import {
   Search,
   X,
   FileText,
+  BookOpen,
   Bell,
   Sparkles,
   Building,
@@ -17,7 +18,7 @@ import {
   Mail,
   CreditCard,
 } from "lucide-react";
-import { performSearch } from "@/lib/searchIndex";
+import { useSearch } from "@/lib/useSearch";
 import { SearchResult } from "@/types";
 import { useDialog } from "@/lib/useDialog";
 import { cn } from "@/lib/utils";
@@ -36,10 +37,11 @@ const QUICK_LINKS: { title: string; snippet: string; url: string; icon: React.El
   { title: "Contact the board", snippet: "directors@brook-haven.org", url: "/contact", icon: Mail },
 ];
 
-const CATEGORIES = ["All", "Document", "Announcement", "Service", "Floor Plan", "Governance"] as const;
+const CATEGORIES = ["All", "Section", "Document", "Announcement", "Service", "Floor Plan", "Governance"] as const;
 
 function CategoryIcon({ category }: { category: string }) {
   const map: Record<string, [React.ElementType, string]> = {
+    Section: [BookOpen, "text-emerald-700"],
     Document: [FileText, "text-emerald-600"],
     Announcement: [Bell, "text-amber-600"],
     Service: [Sparkles, "text-sky-600"],
@@ -59,10 +61,8 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const dialogRef = useDialog<HTMLDivElement>(isOpen, onClose);
 
   const hasQuery = query.trim().length > 0;
-  const results = React.useMemo(
-    () => (hasQuery || activeCategory !== "All" ? performSearch(query, activeCategory).slice(0, 8) : []),
-    [query, activeCategory, hasQuery]
-  );
+  const { data, loading } = useSearch(query, { category: activeCategory, limit: 8 });
+  const results = React.useMemo(() => data?.results ?? [], [data]);
 
   // Items the keyboard can move through: results, or quick links when idle.
   const items = hasQuery || activeCategory !== "All"
@@ -160,7 +160,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
               )}
             >
-              {cat === "All" ? "All" : `${cat}s`}
+              {cat === "All" ? "All" : cat === "Governance" ? "Governance" : `${cat}s`}
             </button>
           ))}
         </div>
@@ -221,13 +221,17 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="truncate text-sm font-semibold text-slate-900">{item.title}</h4>
                     <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                      {item.category}
+                      {item.category === "Section" && item.pageStart ? `Section · p. ${item.pageStart}` : item.category}
                     </span>
                   </div>
-                  <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{item.snippet}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{item.snippet}</p>
                 </div>
               </div>
             ))
+          ) : loading ? (
+            <div className="py-12 text-center text-sm text-slate-500" aria-live="polite">
+              Searching documents…
+            </div>
           ) : (
             <div className="py-12 text-center text-slate-500">
               <Search className="mx-auto mb-2 h-8 w-8 text-slate-300" />

@@ -1,0 +1,9 @@
+# Local-only inputs/tooling: the search index is built locally (npm run index:docs)
+# and shipped as src/data/documentSectionsIndex.json.
+downloaded_documents
+.index-cache
+scripts/__pycache__
+*.py
+scraped_home.html
+announcements_data.json
+.next

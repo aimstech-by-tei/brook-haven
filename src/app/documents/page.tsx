@@ -61,6 +61,9 @@ function DocumentsContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
+  const pageParam = searchParams.get("page");
+  const parsedPage = pageParam ? Number.parseInt(pageParam, 10) : NaN;
+  const initialPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : undefined;
   const paramCategory = searchParams.get("category") as DocumentCategory | null;
   const activeCategory: DocumentCategory =
     paramCategory && CATEGORIES.some((c) => c.key === paramCategory) ? paramCategory : "all";
@@ -78,18 +81,23 @@ function DocumentsContent() {
     if (key === "all") params.delete("category");
     else params.set("category", key);
     params.delete("highlight");
+    params.delete("page");
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
-  // Bring a linked document (?highlight=) into view.
+  // Bring a linked document (?highlight=) into view and optionally open at ?page=.
   React.useEffect(() => {
     if (!highlightId) return;
     const t = setTimeout(() => {
       document.getElementById(highlightId)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (initialPage) {
+        const match = documentsData.find((d) => d.id === highlightId);
+        if (match) setPreview(match);
+      }
     }, 150);
     return () => clearTimeout(t);
-  }, [highlightId]);
+  }, [highlightId, initialPage]);
 
   const filtered = React.useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
@@ -283,6 +291,7 @@ function DocumentsContent() {
         documentTitle={preview?.title ?? ""}
         documentUrl={preview?.filePath ?? ""}
         format={preview?.format ?? "pdf"}
+        initialPage={preview?.id === highlightId ? initialPage : undefined}
         meta={preview ? `${preview.format.toUpperCase()} · ${preview.fileSizeFormatted} · ${preview.date}` : undefined}
       />
     </div>

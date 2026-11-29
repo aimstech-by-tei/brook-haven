@@ -1,12 +1,38 @@
+/**
+ * Server-side search: the section index (built locally by scripts/build_document_index.py)
+ * and the ranking engine are only imported by app/api/search/route.ts. Client components
+ * call that route through useSearch() instead of importing this module.
+ */
 import Fuse from "fuse.js";
-import { SearchResult } from "@/types";
+import { DocumentSectionChunk, ExtractiveAnswer, SearchResult } from "@/types";
 import { documentsData } from "@/data/documents";
 import { announcements as announcementsData } from "@/lib/announcements";
 import { communityServicesData } from "@/data/services";
 import { boardMembersData, managementCompanyData } from "@/data/board";
 import { floorPlansData } from "@/data/floorPlans";
+import documentSectionsJson from "@/data/documentSectionsIndex.json";
+import { ClassicSectionSearchEngine, SectionSearchHit } from "@/lib/irEngine";
 
-// Build a unified searchable list
+interface SectionIndexPayload {
+  version: number;
+  generatedAt: string;
+  documentCount: number;
+  sectionCount: number;
+  sections: DocumentSectionChunk[];
+}
+
+const sectionPayload = documentSectionsJson as SectionIndexPayload;
+const sectionEngine = new ClassicSectionSearchEngine(sectionPayload.sections);
+
+export function getSectionIndexStats() {
+  return {
+    documentCount: sectionPayload.documentCount,
+    sectionCount: sectionPayload.sectionCount,
+    generatedAt: sectionPayload.generatedAt,
+  };
+}
+
+// Build a unified searchable list of site pages & metadata items
 export const allSearchableItems: SearchResult[] = [
   // 1. Static Pages
   {
@@ -81,6 +107,9 @@ export const allSearchableItems: SearchResult[] = [
     url: `/documents?highlight=${doc.id}`,
     snippet: `${doc.description} (${doc.fileSizeFormatted}, ${doc.format.toUpperCase()})`,
     date: doc.date,
+    docId: doc.id,
+    filePath: doc.filePath,
+    format: doc.format,
   })),
 
   // 3. Announcements
@@ -128,8 +157,8 @@ export const allSearchableItems: SearchResult[] = [
   })),
 ];
 
-// Configure Fuse.js
 const fuseOptions = {
+  includeScore: true,
   keys: [
     { name: "title", weight: 0.5 },
     { name: "snippet", weight: 0.3 },
@@ -142,20 +171,113 @@ const fuseOptions = {
 
 export const searchIndex = new Fuse(allSearchableItems, fuseOptions);
 
-export function performSearch(query: string, categoryFilter?: string): SearchResult[] {
-  if (!query || query.trim().length === 0) {
-    if (categoryFilter && categoryFilter !== "All") {
-      return allSearchableItems.filter((item) => item.category === categoryFilter);
-    }
-    return [];
+function hitToSearchResult(hit: SectionSearchHit): SearchResult {
+  const { chunk } = hit;
+  const url =
+    chunk.format === "csv"
+      ? chunk.filePath
+      : chunk.format === "pdf"
+        ? `/documents?highlight=${chunk.docId}&page=${chunk.pageStart}`
+        : `/documents?highlight=${chunk.docId}`;
+
+  return {
+    id: chunk.id,
+    title: `${chunk.docTitle} — ${chunk.sectionHeading}`,
+    category: "Section",
+    url,
+    snippet: hit.snippet,
+    date: chunk.date,
+    docId: chunk.docId,
+    docTitle: chunk.docTitle,
+    sectionHeading: chunk.sectionHeading,
+    pageStart: chunk.pageStart,
+    pageEnd: chunk.pageEnd,
+    filePath: chunk.filePath,
+    format: chunk.format,
+    score: hit.normalizedScore,
+    fullText: chunk.text,
+    matchedTerms: hit.matchedTerms,
+    ocrUsed: chunk.ocrUsed,
+  };
+}
+
+export interface NaturalLanguageSearchResponse {
+  results: SearchResult[];
+  answer: ExtractiveAnswer | null;
+  sectionCount: number;
+  documentCount: number;
+}
+
+if (typeof window !== "undefined") {
+  throw new Error("searchIndex is server-only; use the useSearch() hook in client components.");
+}
+
+export function performNaturalLanguageSearch(
+  query: string,
+  categoryFilter?: string
+): NaturalLanguageSearchResponse {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    const empty =
+      categoryFilter && categoryFilter !== "All" && categoryFilter !== "Section"
+        ? allSearchableItems.filter((item) => item.category === categoryFilter)
+        : [];
+    return {
+      results: empty,
+      answer: null,
+      sectionCount: sectionPayload.sectionCount,
+      documentCount: sectionPayload.documentCount,
+    };
   }
 
-  const results = searchIndex.search(query).map((res) => res.item);
+  // 1. Classic IR section search (BM25F + TF-IDF Cosine + Bigram Proximity + Synonyms)
+  const { hits: sectionHits, answer } = sectionEngine.search(trimmed, {
+    limit: 20,
+    includeAnswer: true,
+  });
+  const sectionResults = sectionHits.map(hitToSearchResult);
+
+  if (categoryFilter === "Section") {
+    return {
+      results: sectionResults,
+      answer,
+      sectionCount: sectionPayload.sectionCount,
+      documentCount: sectionPayload.documentCount,
+    };
+  }
+
+  // 2. Site metadata fuzzy search (pages, announcements, services, docs, board)
+  const fuseMatches = searchIndex.search(trimmed);
+  const strongMeta: SearchResult[] = [];
+  const weakMeta: SearchResult[] = [];
+
+  for (const res of fuseMatches) {
+    if (categoryFilter && categoryFilter !== "All" && res.item.category !== categoryFilter) {
+      continue;
+    }
+    if ((res.score ?? 1) <= 0.22) {
+      strongMeta.push(res.item);
+    } else {
+      weakMeta.push(res.item);
+    }
+  }
 
   if (categoryFilter && categoryFilter !== "All") {
-    return results.filter((item) => item.category === categoryFilter);
+    return {
+      results: [...strongMeta, ...weakMeta],
+      answer: null,
+      sectionCount: sectionPayload.sectionCount,
+      documentCount: sectionPayload.documentCount,
+    };
   }
 
-  return results;
+  // In "All" mode: surface top section matches + strong metadata matches cleanly
+  const merged = [...sectionResults.slice(0, 3), ...strongMeta.slice(0, 4), ...sectionResults.slice(3), ...weakMeta];
+  return {
+    results: merged,
+    answer,
+    sectionCount: sectionPayload.sectionCount,
+    documentCount: sectionPayload.documentCount,
+  };
 }
 

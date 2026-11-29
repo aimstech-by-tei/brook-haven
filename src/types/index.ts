@@ -70,9 +70,55 @@ export interface FloorPlanItem {
 export interface SearchResult {
   id: string;
   title: string;
-  category: "Document" | "Announcement" | "Service" | "Governance" | "Page" | "Floor Plan";
+  category: "Document" | "Section" | "Announcement" | "Service" | "Governance" | "Page" | "Floor Plan";
   url: string;
   snippet: string;
   date?: string;
+  docId?: string;
+  docTitle?: string;
+  sectionHeading?: string;
+  pageStart?: number;
+  pageEnd?: number;
+  filePath?: string;
+  format?: "pdf" | "docx" | "csv";
+  score?: number;
+  fullText?: string;
+  matchedTerms?: string[];
+  ocrUsed?: boolean;
+}
+
+export interface DocumentSectionChunk {
+  id: string;
+  docId: string;
+  docTitle: string;
+  docCategory: string;
+  fileName: string;
+  filePath: string;
+  format: "pdf" | "docx" | "csv";
+  date: string;
+  tags: string[];
+  sectionHeading: string;
+  pageStart: number;
+  pageEnd: number;
+  ocrUsed: boolean;
+  text: string;
+}
+
+export interface ExtractiveCitation {
+  chunkId: string;
+  docId: string;
+  docTitle: string;
+  sectionHeading: string;
+  pageStart: number;
+  pageEnd: number;
+  filePath: string;
+  format: "pdf" | "docx" | "csv";
+  sentence: string;
+  score: number;
+}
+
+export interface ExtractiveAnswer {
+  citations: ExtractiveCitation[];
+  confidence: "high" | "medium" | "low";
 }
 

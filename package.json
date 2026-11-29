@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "index:docs": "python scripts/build_document_index.py"
   },
   "dependencies": {
     "clsx": "^2.1.1",

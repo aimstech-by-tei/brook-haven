@@ -10,14 +10,31 @@ interface PDFViewerModalProps {
   onClose: () => void;
   documentTitle: string;
   documentUrl: string;
-  format: "pdf" | "docx";
+  format: "pdf" | "docx" | "csv";
   meta?: string;
+  initialPage?: number;
+  sectionHeading?: string;
+  sectionText?: string;
 }
 
-export function PDFViewerModal({ isOpen, onClose, documentTitle, documentUrl, format, meta }: PDFViewerModalProps) {
+export function PDFViewerModal({
+  isOpen,
+  onClose,
+  documentTitle,
+  documentUrl,
+  format,
+  meta,
+  initialPage,
+  sectionHeading,
+  sectionText,
+}: PDFViewerModalProps) {
   const ref = useDialog<HTMLDivElement>(isOpen, onClose);
+  const iframeSrc =
+    format === "pdf"
+      ? `${documentUrl}#${initialPage ? `page=${initialPage}&` : ""}toolbar=1&navpanes=0&view=FitH`
+      : documentUrl;
   const [loadedUrl, setLoadedUrl] = React.useState<string | null>(null);
-  const loading = loadedUrl !== documentUrl;
+  const loading = loadedUrl !== iframeSrc;
   const titleId = React.useId();
 
   if (!isOpen) return null;
@@ -54,7 +71,7 @@ export function PDFViewerModal({ isOpen, onClose, documentTitle, documentUrl, fo
             </a>
             {format === "pdf" && (
               <a
-                href={documentUrl}
+                href={initialPage ? `${documentUrl}#page=${initialPage}` : documentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800"
@@ -85,12 +102,32 @@ export function PDFViewerModal({ isOpen, onClose, documentTitle, documentUrl, fo
                 </div>
               )}
               <iframe
-                src={`${documentUrl}#toolbar=1&navpanes=0&view=FitH`}
+                key={iframeSrc}
+                src={iframeSrc}
                 className="relative h-full w-full border-none"
                 title={documentTitle}
-                onLoad={() => setLoadedUrl(documentUrl)}
+                onLoad={() => setLoadedUrl(iframeSrc)}
               />
             </>
+          ) : sectionText ? (
+            <div className="h-full overflow-y-auto bg-white p-6 sm:p-8">
+              <div className="mx-auto max-w-3xl space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                      Extracted Section Preview
+                    </p>
+                    {sectionHeading && (
+                      <h4 className="mt-1 text-lg font-semibold text-slate-900">{sectionHeading}</h4>
+                    )}
+                  </div>
+                  <a href={documentUrl} download className={buttonVariants({ size: "sm", variant: "outline" })}>
+                    <Download className="h-4 w-4" /> Download .{format}
+                  </a>
+                </div>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{sectionText}</p>
+              </div>
+            </div>
           ) : (
             <div className="flex h-full flex-col items-center justify-center bg-white p-8 text-center">
               <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
