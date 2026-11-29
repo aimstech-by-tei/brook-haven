@@ -43,3 +43,6 @@ next-env.d.ts
 .vercel
 .index-cache/
 __pycache__/
+
+# Office lock files
+~$*
