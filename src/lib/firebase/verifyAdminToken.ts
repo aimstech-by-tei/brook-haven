@@ -21,9 +21,13 @@ export async function verifyAdminRequest(request: Request): Promise<AdminVerifyR
   }
 
   const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  // ADMIN_EMAIL accepts one address or a comma-separated list of admins.
+  const adminEmails = (process.env.ADMIN_EMAIL ?? "")
+    .split(/[,;\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
 
-  if (!apiKey || !adminEmail) {
+  if (!apiKey || adminEmails.length === 0) {
     return {
       ok: false,
       status: 500,
@@ -53,7 +57,7 @@ export async function verifyAdminRequest(request: Request): Promise<AdminVerifyR
       return { ok: false, status: 403, error: "Account is unavailable or disabled." };
     }
 
-    if (user.email.toLowerCase() !== adminEmail) {
+    if (!adminEmails.includes(user.email.toLowerCase())) {
       return { ok: false, status: 403, error: "This account is not authorized as the site admin." };
     }
 
