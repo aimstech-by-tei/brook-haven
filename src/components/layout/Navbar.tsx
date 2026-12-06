@@ -19,10 +19,13 @@ import {
   ChevronDown,
   Phone,
   Trees,
+  House,
 } from "lucide-react";
 import { CommandPalette } from "@/components/search/CommandPalette";
 import { buttonVariants } from "@/components/ui/Button";
+import { formatPhoneHref } from "@/lib/trashSchedule";
 import { cn } from "@/lib/utils";
+import type { ManagementCompany } from "@/types";
 
 type NavItem = { name: string; href: string; icon: React.ElementType; description?: string };
 
@@ -54,7 +57,13 @@ function useIsMac() {
   );
 }
 
-export function Navbar() {
+export function Navbar({
+  management = null,
+  trashSummary = null,
+}: {
+  management?: ManagementCompany | null;
+  trashSummary?: string | null;
+} = {}) {
   const pathname = usePathname();
   const isMac = useIsMac();
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
@@ -62,6 +71,7 @@ export function Navbar() {
   const [isCommunityOpen, setIsCommunityOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   const communityRef = React.useRef<HTMLDivElement>(null);
+  const phoneHref = management?.phone ? `tel:${formatPhoneHref(management.phone)}` : null;
 
   // Close menus on navigation.
   const [lastPath, setLastPath] = React.useState(pathname);
@@ -143,12 +153,16 @@ export function Navbar() {
               <span className="truncate">Official Homeowners Association Portal · Manassas, VA</span>
             </p>
             <div className="hidden items-center gap-5 text-[11px] text-emerald-200 md:flex">
-              <a href="tel:7035640534" className="flex items-center gap-1.5 hover:text-white">
-                <Phone className="h-3 w-3" /> Management: <strong className="font-semibold text-white">(703) 564-0534</strong>
-              </a>
-              <Link href="/services" className="flex items-center gap-1.5 hover:text-white">
-                <Trees className="h-3 w-3" /> Trash: <strong className="font-semibold text-white">Tue &amp; Fri</strong>
-              </Link>
+              {management?.phone && phoneHref && (
+                <a href={phoneHref} className="flex items-center gap-1.5 hover:text-white">
+                  <Phone className="h-3 w-3" /> Management: <strong className="font-semibold text-white">{management.phone}</strong>
+                </a>
+              )}
+              {trashSummary && (
+                <Link href="/services" className="flex items-center gap-1.5 hover:text-white">
+                  <Trees className="h-3 w-3" /> Trash: <strong className="font-semibold text-white">{trashSummary}</strong>
+                </Link>
+              )}
               <a href={FORUM_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-white">
                 Community forum <ExternalLink className="h-3 w-3" />
               </a>
@@ -270,7 +284,7 @@ export function Navbar() {
         {isMobileMenuOpen && (
           <div
             id="mobile-menu"
-            className="max-h-[calc(100dvh-6.5rem)] overflow-y-auto border-t border-slate-200 bg-white px-4 pb-6 pt-3 shadow-xl animate-slide-down xl:hidden"
+            className="max-h-[calc(100dvh-10.5rem)] md:max-h-[calc(100dvh-6.5rem)] overflow-y-auto border-t border-slate-200 bg-white px-4 pb-6 pt-3 shadow-xl animate-slide-down xl:hidden"
           >
             <nav aria-label="Mobile" className="space-y-1">
               {[...PRIMARY, ...COMMUNITY, { name: "Contact & ARC", href: "/contact", icon: Mail }].map((link) => {
@@ -297,9 +311,11 @@ export function Navbar() {
               <Link href="/management#dues" className={buttonVariants({ size: "lg", className: "w-full" })}>
                 Pay Dues &amp; Assessments
               </Link>
-              <a href="tel:7035640534" className={buttonVariants({ variant: "outline", size: "lg", className: "w-full" })}>
-                <Phone className="h-4 w-4" /> Call Management
-              </a>
+              {phoneHref && (
+                <a href={phoneHref} className={buttonVariants({ variant: "outline", size: "lg", className: "w-full" })}>
+                  <Phone className="h-4 w-4" /> Call Management
+                </a>
+              )}
               <a
                 href={FORUM_URL}
                 target="_blank"
@@ -313,7 +329,69 @@ export function Navbar() {
         )}
       </header>
 
-      {isSearchOpen && <CommandPalette isOpen onClose={() => setIsSearchOpen(false)} />}
+      {/* App-style bottom tab bar for phones */}
+      <nav
+        aria-label="Quick navigation"
+        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur-lg md:hidden"
+      >
+        <ul className="mx-auto grid h-16 max-w-md grid-cols-5">
+          {[
+            { name: "Home", href: "/", icon: House },
+            { name: "Documents", href: "/documents", icon: FileText },
+            { name: "Search", icon: Search, onClick: () => setIsSearchOpen(true), pressed: isSearchOpen },
+            { name: "Calendar", href: "/calendar", icon: CalendarDays },
+            {
+              name: isMobileMenuOpen ? "Close" : "Menu",
+              icon: isMobileMenuOpen ? X : Menu,
+              onClick: () => {
+                setIsMobileMenuOpen((v) => !v);
+                window.scrollTo({ top: 0 });
+              },
+              pressed: isMobileMenuOpen,
+            },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = "href" in tab && tab.href ? isActive(pathname, tab.href) && !isMobileMenuOpen : !!tab.pressed;
+            const inner = (
+              <>
+                <span
+                  className={cn(
+                    "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                    active ? "bg-emerald-100 text-emerald-800" : "text-slate-500"
+                  )}
+                >
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <span className={cn("text-[11px] font-medium", active ? "text-emerald-800" : "text-slate-500")}>
+                  {tab.name}
+                </span>
+              </>
+            );
+            const cls = "flex h-full w-full cursor-pointer flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform";
+            return (
+              <li key={tab.name === "Close" ? "Menu" : tab.name}>
+                {"href" in tab && tab.href ? (
+                  <Link href={tab.href} className={cls} aria-current={active ? "page" : undefined}>
+                    {inner}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={tab.onClick}
+                    className={cls}
+                    aria-expanded={tab.name === "Search" ? undefined : isMobileMenuOpen}
+                    aria-controls={tab.name === "Search" ? undefined : "mobile-menu"}
+                  >
+                    {inner}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {isSearchOpen && <CommandPalette isOpen onClose={() => setIsSearchOpen(false)} boardEmail={management?.boardEmail} />}
     </>
   );
 }

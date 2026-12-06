@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Building, Mail, Phone, MapPin, ExternalLink, Clock } from "lucide-react";
-import { managementCompanyData } from "@/data/board";
+import { formatPhoneHref } from "@/lib/trashSchedule";
 import { CurrentYear } from "@/lib/useNow";
+import type { ManagementCompany } from "@/types";
 
 const FORUM_URL = "https://groups.google.com/forum/#!forum/brook-haven-hoa-community-group";
 
@@ -36,7 +37,12 @@ const COLUMNS = [
   },
 ];
 
-export function Footer() {
+export function Footer({
+  management = null,
+}: {
+  management?: ManagementCompany | null;
+} = {}) {
+  const phoneHref = management?.phone ? `tel:${formatPhoneHref(management.phone)}` : null;
 
   return (
     <footer className="mt-auto border-t border-slate-800 bg-slate-950 text-slate-300">
@@ -86,25 +92,33 @@ export function Footer() {
 
           <div className="col-span-2 md:col-span-4 lg:col-span-2">
             <h4 className="mb-4 text-xs font-semibold uppercase tracking-wider text-white">Management</h4>
-            <address className="space-y-3 text-sm not-italic text-slate-400">
-              <p className="font-semibold text-slate-200">{managementCompanyData.name}</p>
-              <p className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                {managementCompanyData.address}
+            {management ? (
+              <address className="space-y-3 text-sm not-italic text-slate-400">
+                <p className="font-semibold text-slate-200">{management.name}</p>
+                <p className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  {management.address}
+                </p>
+                {phoneHref && (
+                  <a href={phoneHref} className="flex items-center gap-2 hover:text-white">
+                    <Phone className="h-4 w-4 shrink-0 text-emerald-500" />
+                    {management.phone}
+                  </a>
+                )}
+                <a href={`mailto:${management.email}`} className="flex items-center gap-2 break-all hover:text-white">
+                  <Mail className="h-4 w-4 shrink-0 text-emerald-500" />
+                  {management.email}
+                </a>
+                <p className="flex items-start gap-2 text-xs">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  {management.officeHours}
+                </p>
+              </address>
+            ) : (
+              <p className="text-xs leading-relaxed text-slate-500">
+                Management contact details will appear here once configured.
               </p>
-              <a href="tel:7035640534" className="flex items-center gap-2 hover:text-white">
-                <Phone className="h-4 w-4 shrink-0 text-emerald-500" />
-                (703) 564-0534
-              </a>
-              <a href={`mailto:${managementCompanyData.email}`} className="flex items-center gap-2 break-all hover:text-white">
-                <Mail className="h-4 w-4 shrink-0 text-emerald-500" />
-                {managementCompanyData.email}
-              </a>
-              <p className="flex items-start gap-2 text-xs">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                Mon–Fri, 9:00 AM – 5:00 PM
-              </p>
-            </address>
+            )}
           </div>
         </div>
 

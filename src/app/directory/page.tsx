@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { Users, Mail, Download, CheckCircle2, CalendarClock, Scale } from "lucide-react";
-import { boardMembersData } from "@/data/board";
+import { getBoardMembers, getManagementCompany } from "@/lib/cms";
 import { BoardMemberCard } from "@/components/board/BoardMemberCard";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageHeader, SectionHeading } from "@/components/layout/PageHeader";
@@ -24,7 +24,12 @@ const ELECTION_FACTS = [
 ];
 
 export default async function BoardDirectoryPage() {
-  const year = await getCurrentYear();
+  const [year, allMembers, management] = await Promise.all([
+    getCurrentYear(),
+    getBoardMembers(),
+    getManagementCompany(),
+  ]);
+  const activeMembers = allMembers.filter((m) => m.active !== false);
 
   return (
     <>
@@ -35,20 +40,28 @@ export default async function BoardDirectoryPage() {
         description="Brook Haven is governed by an elected, volunteer Board dedicated to community stewardship, financial oversight and protecting property values."
         breadcrumbs={[{ label: "Community" }, { label: "Board Directory" }]}
         actions={
-          <ButtonLink href="mailto:directors@brook-haven.org?subject=Brook%20Haven%20Resident%20Inquiry" size="lg">
-            <Mail className="h-4 w-4" /> Email the board
-          </ButtonLink>
+          management?.boardEmail ? (
+            <ButtonLink href={`mailto:${management.boardEmail}?subject=Brook%20Haven%20Resident%20Inquiry`} size="lg">
+              <Mail className="h-4 w-4" /> Email the board
+            </ButtonLink>
+          ) : undefined
         }
       />
 
       <div className="mx-auto max-w-7xl space-y-16 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
         <section className="space-y-8">
           <SectionHeading eyebrow="Current board" title="Directors & term expirations" />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {boardMembersData.map((member) => (
-              <BoardMemberCard key={member.id} member={member} year={year} />
-            ))}
-          </div>
+          {activeMembers.length > 0 ? (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {activeMembers.map((member) => (
+                <BoardMemberCard key={member.id} member={member} year={year} />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              No active board directors are currently listed.
+            </div>
+          )}
         </section>
 
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">

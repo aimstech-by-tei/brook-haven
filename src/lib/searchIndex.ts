@@ -6,10 +6,8 @@
 import Fuse from "fuse.js";
 import { DocumentSectionChunk, ExtractiveAnswer, SearchResult } from "@/types";
 import { documentsData } from "@/data/documents";
-import { announcements as announcementsData } from "@/lib/announcements";
-import { communityServicesData } from "@/data/services";
-import { boardMembersData, managementCompanyData } from "@/data/board";
 import { floorPlansData } from "@/data/floorPlans";
+import { getAnnouncements, getBoardMembers, getCommunityServices, getManagementCompany } from "@/lib/cms";
 import documentSectionsJson from "@/data/documentSectionsIndex.json";
 import { ClassicSectionSearchEngine, SectionSearchHit } from "@/lib/irEngine";
 
@@ -32,8 +30,8 @@ export function getSectionIndexStats() {
   };
 }
 
-// Build a unified searchable list of site pages & metadata items
-export const allSearchableItems: SearchResult[] = [
+// Static searchable items (pages, documents, announcements, floor plans).
+export const staticSearchableItems: SearchResult[] = [
   // 1. Static Pages
   {
     id: "page-home",
@@ -54,7 +52,7 @@ export const allSearchableItems: SearchResult[] = [
     title: "Community Services & Trash Schedule",
     category: "Page",
     url: "/services",
-    snippet: "Trash collection (Tues/Fri), recycling (Fri), lawn maintenance (Blade Runners), and bulk pickup details.",
+    snippet: "Trash collection, recycling, lawn maintenance, and bulk pickup details.",
   },
   {
     id: "page-announcements",
@@ -75,7 +73,7 @@ export const allSearchableItems: SearchResult[] = [
     title: "HOA Management Company & Assessment Portal",
     category: "Page",
     url: "/management",
-    snippet: "Contact info for Community Management Group, HOA dues payment instructions, and resale disclosures.",
+    snippet: "Contact info for our management company, HOA dues payment instructions, and resale disclosures.",
   },
   {
     id: "page-floorplans",
@@ -112,48 +110,13 @@ export const allSearchableItems: SearchResult[] = [
     format: doc.format,
   })),
 
-  // 3. Announcements
-  ...announcementsData.map((ann) => ({
-    id: ann.id,
-    title: ann.title,
-    category: "Announcement" as const,
-    url: `/announcements/${ann.slug}`,
-    snippet: ann.summary,
-    date: ann.date,
-  })),
-
-  // 4. Community Services
-  ...communityServicesData.map((svc) => ({
-    id: svc.id,
-    title: `${svc.title} - ${svc.provider}`,
-    category: "Service" as const,
-    url: "/services",
-    snippet: `${svc.schedule}: ${svc.description}`,
-  })),
-
-  // 5. Floor Plans
+  // 3. Floor Plans
   ...floorPlansData.map((plan) => ({
     id: plan.id,
     title: plan.model,
     category: "Floor Plan" as const,
     url: "/floor-plans",
     snippet: `${plan.sizeEstimate}: ${plan.description}`,
-  })),
-
-  // 6. Management Info
-  {
-    id: "svc-mgmt",
-    title: managementCompanyData.name,
-    category: "Service" as const,
-    url: "/management",
-    snippet: `Address: ${managementCompanyData.address} | Phone: ${managementCompanyData.phone} | Email: ${managementCompanyData.email}`,
-  },
-  ...boardMembersData.map((board) => ({
-    id: board.id,
-    title: `${board.name} (${board.title})`,
-    category: "Governance" as const,
-    url: "/directory",
-    snippet: `Term: ${board.termStart} to ${board.termEnd} | Contact: ${board.email}`,
   })),
 ];
 
@@ -169,7 +132,52 @@ const fuseOptions = {
   minMatchCharLength: 2,
 };
 
-export const searchIndex = new Fuse(allSearchableItems, fuseOptions);
+async function getDynamicSearchableItems(): Promise<SearchResult[]> {
+  const [announcements, services, management, boardMembers] = await Promise.all([
+    getAnnouncements(),
+    getCommunityServices(),
+    getManagementCompany(),
+    getBoardMembers(),
+  ]);
+
+  return [
+    ...announcements.map((ann) => ({
+      id: ann.id,
+      title: ann.title,
+      category: "Announcement" as const,
+      url: `/announcements/${ann.slug}`,
+      snippet: ann.summary,
+      date: ann.date,
+    })),
+    ...services.map((svc) => ({
+      id: svc.id,
+      title: `${svc.title} - ${svc.provider}`,
+      category: "Service" as const,
+      url: "/services",
+      snippet: `${svc.schedule}: ${svc.description}`,
+    })),
+    ...(management
+      ? [
+          {
+            id: "svc-mgmt",
+            title: management.name,
+            category: "Service" as const,
+            url: "/management",
+            snippet: `Address: ${management.address} | Phone: ${management.phone} | Email: ${management.email}`,
+          },
+        ]
+      : []),
+    ...boardMembers
+      .filter((board) => board.active !== false)
+      .map((board) => ({
+        id: board.id,
+        title: `${board.name} (${board.title})`,
+        category: "Governance" as const,
+        url: "/directory",
+        snippet: `Term: ${board.termStart} to ${board.termEnd} | Contact: ${board.email}`,
+      })),
+  ];
+}
 
 function hitToSearchResult(hit: SectionSearchHit): SearchResult {
   const { chunk } = hit;
@@ -212,10 +220,11 @@ if (typeof window !== "undefined") {
   throw new Error("searchIndex is server-only; use the useSearch() hook in client components.");
 }
 
-export function performNaturalLanguageSearch(
+export async function performNaturalLanguageSearch(
   query: string,
   categoryFilter?: string
-): NaturalLanguageSearchResponse {
+): Promise<NaturalLanguageSearchResponse> {
+  const allSearchableItems = [...staticSearchableItems, ...(await getDynamicSearchableItems())];
   const trimmed = query.trim();
   if (!trimmed) {
     const empty =
@@ -247,7 +256,7 @@ export function performNaturalLanguageSearch(
   }
 
   // 2. Site metadata fuzzy search (pages, announcements, services, docs, board)
-  const fuseMatches = searchIndex.search(trimmed);
+  const fuseMatches = new Fuse(allSearchableItems, fuseOptions).search(trimmed);
   const strongMeta: SearchResult[] = [];
   const weakMeta: SearchResult[] = [];
 

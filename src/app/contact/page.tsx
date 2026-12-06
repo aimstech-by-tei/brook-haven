@@ -1,37 +1,14 @@
 import type { Metadata } from "next";
 import { Mail, Phone, ShieldCheck, Users, Clock, ChevronDown, MessageSquare } from "lucide-react";
 import { ARCRequestForm } from "@/components/forms/ARCRequestForm";
-import { managementCompanyData } from "@/data/board";
+import { getManagementCompany } from "@/lib/cms";
+import { formatPhoneHref } from "@/lib/trashSchedule";
 import { PageHeader, SectionHeading } from "@/components/layout/PageHeader";
 
 export const metadata: Metadata = {
   title: "Contact & ARC Requests",
   description: "Contact the Brook Haven HOA Board or management company, and prepare an Architectural Change Request.",
 };
-
-const CONTACTS = [
-  {
-    title: "Board of Directors",
-    desc: "Governance, bylaws, agenda items and community concerns.",
-    icon: Users,
-    tone: "bg-emerald-50 text-emerald-700",
-    link: { href: "mailto:directors@brook-haven.org", label: "directors@brook-haven.org" },
-  },
-  {
-    title: "Management agent",
-    desc: "Dues, account questions, resale packages and maintenance.",
-    icon: ShieldCheck,
-    tone: "bg-sky-50 text-sky-700",
-    link: { href: `mailto:${managementCompanyData.email}`, label: managementCompanyData.email },
-  },
-  {
-    title: "Phone",
-    desc: "Mon–Fri, 9:00 AM – 5:00 PM Eastern.",
-    icon: Phone,
-    tone: "bg-purple-50 text-purple-700",
-    link: { href: "tel:7035640534", label: "(703) 564-0534" },
-  },
-];
 
 const FAQ = [
   {
@@ -52,7 +29,45 @@ const FAQ = [
   },
 ];
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const management = await getManagementCompany();
+
+  const contacts = [
+    ...(management?.boardEmail
+      ? [
+          {
+            title: "Board of Directors",
+            desc: "Governance, bylaws, agenda items and community concerns.",
+            icon: Users,
+            tone: "bg-emerald-50 text-emerald-700",
+            link: { href: `mailto:${management.boardEmail}`, label: management.boardEmail },
+          },
+        ]
+      : []),
+    ...(management?.email
+      ? [
+          {
+            title: "Management agent",
+            desc: "Dues, account questions, resale packages and maintenance.",
+            icon: ShieldCheck,
+            tone: "bg-sky-50 text-sky-700",
+            link: { href: `mailto:${management.email}`, label: management.email },
+          },
+        ]
+      : []),
+    ...(management?.phone
+      ? [
+          {
+            title: "Phone",
+            desc: management.officeHours,
+            icon: Phone,
+            tone: "bg-purple-50 text-purple-700",
+            link: { href: `tel:${formatPhoneHref(management.phone)}`, label: management.phone },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
       <PageHeader
@@ -64,25 +79,31 @@ export default function ContactPage() {
       />
 
       <div className="mx-auto max-w-7xl space-y-16 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {CONTACTS.map((c) => {
-            const Icon = c.icon;
-            return (
-              <a
-                key={c.title}
-                href={c.link.href}
-                className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-900/5"
-              >
-                <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${c.tone}`}>
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h2 className="font-bold text-slate-900">{c.title}</h2>
-                <p className="mt-1 text-sm text-slate-500">{c.desc}</p>
-                <p className="mt-4 break-all text-sm font-semibold text-emerald-700 group-hover:text-emerald-800">{c.link.label} →</p>
-              </a>
-            );
-          })}
-        </div>
+        {contacts.length > 0 ? (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            {contacts.map((c) => {
+              const Icon = c.icon;
+              return (
+                <a
+                  key={c.title}
+                  href={c.link.href}
+                  className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-900/5"
+                >
+                  <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${c.tone}`}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h2 className="font-bold text-slate-900">{c.title}</h2>
+                  <p className="mt-1 text-sm text-slate-500">{c.desc}</p>
+                  <p className="mt-4 break-all text-sm font-semibold text-emerald-700 group-hover:text-emerald-800">{c.link.label} →</p>
+                </a>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            Contact details have not been configured in the database yet.
+          </div>
+        )}
 
         <section id="arc" className="space-y-8">
           <SectionHeading
@@ -90,7 +111,7 @@ export default function ContactPage() {
             title="Architectural Review (ARC) request"
             description="Complete the checklist, fill in your project details and we'll prepare an email to the committee for you."
           />
-          <ARCRequestForm />
+          <ARCRequestForm arcEmail={management?.email} />
         </section>
 
         <section className="grid gap-8 lg:grid-cols-3">

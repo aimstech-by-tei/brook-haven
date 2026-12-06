@@ -11,6 +11,7 @@ export const communityServicesData: CommunityService[] = [
     contactPhone: "703-564-0534",
     notes: "All household waste must be contained within approved trash receptacles with secure lids.",
     iconName: "Trash2",
+    order: 0,
   },
   {
     id: "service-recycling",
@@ -21,6 +22,7 @@ export const communityServicesData: CommunityService[] = [
     days: ["Friday"],
     notes: "Do not place plastic bags in recycling containers. Cardboard boxes must be flattened.",
     iconName: "Recycle",
+    order: 1,
   },
   {
     id: "service-yard-waste",
@@ -31,6 +33,7 @@ export const communityServicesData: CommunityService[] = [
     days: ["Wednesday"],
     notes: "Use biodegradable paper yard bags or clearly marked reusable yard waste containers.",
     iconName: "Trees",
+    order: 2,
   },
   {
     id: "service-landscaping",
@@ -42,6 +45,7 @@ export const communityServicesData: CommunityService[] = [
     contactPhone: "703-564-0534",
     notes: "Please keep hoses, toys, and personal lawn decorations off shared turf during scheduled mowing days.",
     iconName: "Scissors",
+    order: 3,
   },
   {
     id: "service-pet-waste",
@@ -52,6 +56,7 @@ export const communityServicesData: CommunityService[] = [
     days: ["Weekly"],
     notes: "Township ordinances and Brook Haven bylaws require all pet owners to immediately pick up after their pets and keep dogs on leash.",
     iconName: "Dog",
+    order: 4,
   },
   {
     id: "service-bulk-pickup",
@@ -63,6 +68,7 @@ export const communityServicesData: CommunityService[] = [
     contactPhone: "703-564-0534",
     notes: "Bulk items must NOT be set out without prior confirmation from Republic Services.",
     iconName: "Truck",
+    order: 5,
   },
 ];
 

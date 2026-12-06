@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { announcements } from "@/lib/announcements";
+import { getAnnouncements } from "@/lib/cms";
 
 const BASE = "https://www.brook-haven.org";
 
@@ -16,7 +16,9 @@ const ROUTES = [
   { path: "/search", priority: 0.3 },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const announcements = await getAnnouncements();
+
   return [
     ...ROUTES.map((r) => ({ url: `${BASE}${r.path}`, priority: r.priority })),
     ...announcements.map((a) => ({
