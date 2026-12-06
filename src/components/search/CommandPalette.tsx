@@ -26,16 +26,19 @@ import { cn } from "@/lib/utils";
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
+  boardEmail?: string | null;
 }
 
-const QUICK_LINKS: { title: string; snippet: string; url: string; icon: React.ElementType }[] = [
-  { title: "Document Hub", snippet: "Bylaws, covenants, resolutions & minutes", url: "/documents", icon: FileText },
-  { title: "Trash & recycling schedule", snippet: "Pickup days and container rules", url: "/services", icon: Sparkles },
-  { title: "Submit an ARC request", snippet: "Fences, decks, paint & exterior changes", url: "/contact#arc", icon: ShieldCheck },
-  { title: "Pay HOA dues", snippet: "Online portal and mail-in options", url: "/management#dues", icon: CreditCard },
-  { title: "Community calendar", snippet: "Board meetings and events", url: "/calendar", icon: CalendarDays },
-  { title: "Contact the board", snippet: "directors@brook-haven.org", url: "/contact", icon: Mail },
-];
+function getQuickLinks(boardEmail?: string | null): { title: string; snippet: string; url: string; icon: React.ElementType }[] {
+  return [
+    { title: "Document Hub", snippet: "Bylaws, covenants, resolutions & minutes", url: "/documents", icon: FileText },
+    { title: "Trash & recycling schedule", snippet: "Pickup days and container rules", url: "/services", icon: Sparkles },
+    { title: "Submit an ARC request", snippet: "Fences, decks, paint & exterior changes", url: "/contact#arc", icon: ShieldCheck },
+    { title: "Pay HOA dues", snippet: "Online portal and mail-in options", url: "/management#dues", icon: CreditCard },
+    { title: "Community calendar", snippet: "Board meetings and events", url: "/calendar", icon: CalendarDays },
+    { title: "Contact the board", snippet: boardEmail || "Board & management inquiries", url: "/contact", icon: Mail },
+  ];
+}
 
 const CATEGORIES = ["All", "Section", "Document", "Announcement", "Service", "Floor Plan", "Governance"] as const;
 
@@ -52,13 +55,14 @@ function CategoryIcon({ category }: { category: string }) {
   return <Icon className={cn("h-4 w-4", color)} />;
 }
 
-export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
+export function CommandPalette({ isOpen, onClose, boardEmail }: CommandPaletteProps) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
   const [activeCategory, setActiveCategory] = React.useState<string>("All");
   const [selectedIndex, setSelectedIndex] = React.useState(0);
   const listRef = React.useRef<HTMLDivElement>(null);
   const dialogRef = useDialog<HTMLDivElement>(isOpen, onClose);
+  const quickLinks = React.useMemo(() => getQuickLinks(boardEmail), [boardEmail]);
 
   const hasQuery = query.trim().length > 0;
   const { data, loading } = useSearch(query, { category: activeCategory, limit: 8 });
@@ -67,7 +71,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   // Items the keyboard can move through: results, or quick links when idle.
   const items = hasQuery || activeCategory !== "All"
     ? results.map((r) => ({ key: r.id, url: r.url }))
-    : QUICK_LINKS.map((q) => ({ key: q.url, url: q.url }));
+    : quickLinks.map((q) => ({ key: q.url, url: q.url }));
 
 
   React.useEffect(() => {
@@ -171,7 +175,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
               <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Quick actions
               </p>
-              {QUICK_LINKS.map((q, idx) => {
+              {quickLinks.map((q, idx) => {
                 const Icon = q.icon;
                 return (
                   <div

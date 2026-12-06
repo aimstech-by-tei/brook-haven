@@ -19,7 +19,8 @@ import {
 import { TrashCountdownWidget } from "@/components/services/TrashCountdownWidget";
 import { NextMeetingCard } from "@/components/calendar/NextMeetingCard";
 import { SectionHeading } from "@/components/layout/PageHeader";
-import { announcements } from "@/lib/announcements";
+import { getAnnouncements, getBoardMeetingSchedule, getCommunityServices, getManagementCompany } from "@/lib/cms";
+import { formatPhoneHref } from "@/lib/trashSchedule";
 import { documentsData } from "@/data/documents";
 import { floorPlansData } from "@/data/floorPlans";
 import { ButtonLink } from "@/components/ui/Button";
@@ -36,7 +37,13 @@ const QUICK_ACTIONS = [
 
 const POPULAR = ["bylaws", "parking", "fence", "trash", "minutes"];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [management, services, boardMeeting, announcements] = await Promise.all([
+    getManagementCompany(),
+    getCommunityServices(),
+    getBoardMeetingSchedule(),
+    getAnnouncements(),
+  ]);
   const latestAnnouncements = announcements.slice(0, 4);
   const featuredDocuments = documentsData.filter((d) =>
     ["doc-bylaws", "doc-covenant", "doc-arc-standards", "doc-arc-request-form", "doc-res-trash-2023", "doc-res-parking-2010"].includes(d.id)
@@ -121,7 +128,7 @@ export default function HomePage() {
       </section>
 
       <div className="relative z-10 mx-auto -mt-24 max-w-7xl space-y-20 px-4 sm:px-6 lg:-mt-32 lg:px-8">
-        <TrashCountdownWidget />
+        <TrashCountdownWidget services={services} managementPhone={management?.phone} />
 
         {/* Quick actions */}
         <section aria-labelledby="quick-actions" className="space-y-8">
@@ -131,23 +138,23 @@ export default function HomePage() {
             title="What can we help you with?"
             description="The most-used services, one click away."
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {QUICK_ACTIONS.map((a) => {
               const Icon = a.icon;
               return (
                 <Link
                   key={a.title}
                   href={a.href}
-                  className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-900/5"
+                  className="group flex flex-col items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-900/5 active:scale-[0.98] sm:flex-row sm:items-center sm:gap-4 sm:p-5"
                 >
-                  <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${a.tone}`}>
-                    <Icon className="h-6 w-6" />
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12 ${a.tone}`}>
+                    <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-slate-900">{a.title}</h3>
-                    <p className="text-sm text-slate-500">{a.desc}</p>
+                    <h3 className="text-sm font-semibold text-slate-900 sm:text-base">{a.title}</h3>
+                    <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500 sm:text-sm">{a.desc}</p>
                   </div>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                  <ArrowRight className="hidden h-5 w-5 shrink-0 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-emerald-600 sm:block" />
                 </Link>
               );
             })}
@@ -168,42 +175,57 @@ export default function HomePage() {
               }
             />
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-              {latestAnnouncements.map((ann) => (
-                <li key={ann.id}>
-                  <Link href={`/announcements/${ann.slug}`} className="group flex gap-4 p-5 transition-colors hover:bg-slate-50 sm:p-6">
-                    <div className="hidden w-20 shrink-0 text-xs text-slate-500 sm:block">
-                      <time dateTime={ann.isoDate ?? ann.year} className="font-semibold text-slate-700">
-                        {ann.displayDate}
-                      </time>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1.5 flex items-center gap-2">
-                        <Badge variant={ann.important ? "warning" : "default"}>{ann.category}</Badge>
-                        <span className="text-xs text-slate-400 sm:hidden">{ann.displayDate}</span>
+              {latestAnnouncements.length > 0 ? (
+                latestAnnouncements.map((ann) => (
+                  <li key={ann.id}>
+                    <Link href={`/announcements/${ann.slug}`} className="group flex gap-4 p-5 transition-colors hover:bg-slate-50 sm:p-6">
+                      <div className="hidden w-20 shrink-0 text-xs text-slate-500 sm:block">
+                        <time dateTime={ann.isoDate} className="font-semibold text-slate-700">
+                          {ann.displayDate}
+                        </time>
                       </div>
-                      <h3 className="font-semibold text-slate-900 group-hover:text-emerald-700">{ann.title}</h3>
-                      <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-500">{ann.summary}</p>
-                    </div>
-                    <ArrowRight className="hidden h-5 w-5 shrink-0 self-center text-slate-300 group-hover:text-emerald-600 sm:block" />
-                  </Link>
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1.5 flex items-center gap-2">
+                          <Badge variant={ann.important ? "warning" : "default"}>{ann.category}</Badge>
+                          <span className="text-xs text-slate-400 sm:hidden">{ann.displayDate}</span>
+                        </div>
+                        <h3 className="font-semibold text-slate-900 group-hover:text-emerald-700">{ann.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-500">{ann.summary}</p>
+                      </div>
+                      <ArrowRight className="hidden h-5 w-5 shrink-0 self-center text-slate-300 group-hover:text-emerald-600 sm:block" />
+                    </Link>
+                  </li>
+                ))
+              ) : (
+                <li className="p-8 text-center text-sm text-slate-500">
+                  No announcements have been published yet.
                 </li>
-              ))}
+              )}
             </ul>
           </div>
 
           <div className="space-y-6">
             <div className="hidden h-[52px] lg:block" aria-hidden />
-            <NextMeetingCard />
+            <NextMeetingCard className="h-auto" schedule={boardMeeting} boardEmail={management?.boardEmail} />
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Need help?</span>
               <p className="mt-2 text-sm text-slate-600">Dues, violations, resale packages and maintenance requests.</p>
               <div className="mt-4 space-y-2 text-sm">
-                <a href="tel:7035640534" className="flex items-center gap-2 font-semibold text-slate-900 hover:text-emerald-700">
-                  <Phone className="h-4 w-4 text-emerald-600" /> (703) 564-0534
-                </a>
-                <a href="mailto:directors@brook-haven.org" className="flex items-center gap-2 text-slate-700 hover:text-emerald-700">
-                  <Mail className="h-4 w-4 text-emerald-600" /> directors@brook-haven.org
-                </a>
+                {management?.phone && (
+                  <a href={`tel:${formatPhoneHref(management.phone)}`} className="flex items-center gap-2 font-semibold text-slate-900 hover:text-emerald-700">
+                    <Phone className="h-4 w-4 text-emerald-600" /> {management.phone}
+                  </a>
+                )}
+                {management?.boardEmail && (
+                  <a href={`mailto:${management.boardEmail}`} className="flex items-center gap-2 text-slate-700 hover:text-emerald-700">
+                    <Mail className="h-4 w-4 text-emerald-600" /> {management.boardEmail}
+                  </a>
+                )}
+                {!management?.phone && !management?.boardEmail && (
+                  <Link href="/contact" className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline">
+                    Contact &amp; ARC options <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
               </div>
             </div>
           </div>

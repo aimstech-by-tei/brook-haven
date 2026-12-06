@@ -118,7 +118,7 @@ export function DocumentCard({ document: doc, onPreview, isHighlighted, view = "
             </div>
           </div>
         </div>
-        <div className="shrink-0">{actions}</div>
+        <div className="shrink-0 pl-[3.75rem] sm:pl-0">{actions}</div>
       </div>
     );
   }

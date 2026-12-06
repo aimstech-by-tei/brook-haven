@@ -12,6 +12,10 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 
 type SortKey = "featured" | "newest" | "oldest" | "az";
+type FormatKey = "all" | "pdf" | "docx";
+type ViewKey = "grid" | "list";
+const SORTS: SortKey[] = ["featured", "newest", "oldest", "az"];
+const FORMATS: FormatKey[] = ["all", "pdf", "docx"];
 
 const CATEGORIES: { key: DocumentCategory; label: string }[] = [
   { key: "all", label: "All" },
@@ -68,23 +72,64 @@ function DocumentsContent() {
   const activeCategory: DocumentCategory =
     paramCategory && CATEGORIES.some((c) => c.key === paramCategory) ? paramCategory : "all";
 
+  const paramFormat = searchParams.get("format");
+  const paramSort = searchParams.get("sort");
+  const paramView = searchParams.get("view");
+
   const [query, setQuery] = React.useState(searchParams.get("q") ?? "");
-  const [format, setFormat] = React.useState<"all" | "pdf" | "docx">("all");
-  const [sort, setSort] = React.useState<SortKey>("featured");
-  const [view, setView] = React.useState<"grid" | "list">("grid");
+  const format: FormatKey = FORMATS.includes(paramFormat as FormatKey) ? (paramFormat as FormatKey) : "all";
+  const sort: SortKey = SORTS.includes(paramSort as SortKey) ? (paramSort as SortKey) : "featured";
+  const view: ViewKey = paramView === "list" || paramView === "grid" ? paramView : "grid";
   const [preview, setPreview] = React.useState<DocumentItem | null>(null);
   const deferredQuery = React.useDeferredValue(query);
 
-  // Category lives in the URL so filtered views can be shared and bookmarked.
-  const setCategory = (key: DocumentCategory) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (key === "all") params.delete("category");
-    else params.set("category", key);
-    params.delete("highlight");
-    params.delete("page");
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  // Every filter lives in the URL so filtered views can be shared, bookmarked
+  // and survive a reload. Default values are dropped to keep links short.
+  const updateParams = React.useCallback(
+    (patch: Record<string, string | null>) => {
+      const params = new URLSearchParams(window.location.search);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === null || value === "" || value === "all" || value === "featured" || value === "grid") params.delete(key);
+        else params.set(key, value);
+      }
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router]
+  );
+
+  const setCategory = (key: DocumentCategory) => updateParams({ category: key, highlight: null, page: null });
+  const setFormat = (value: FormatKey) => updateParams({ format: value });
+  const setSort = (value: SortKey) => updateParams({ sort: value });
+  const setView = (value: ViewKey) => {
+    updateParams({ view: value });
+    try {
+      localStorage.setItem("bh-docs-view", value);
+    } catch {
+      /* storage unavailable */
+    }
   };
+
+  // Restore the resident's preferred layout when the link doesn't specify one.
+  React.useEffect(() => {
+    if (paramView) return;
+    try {
+      if (localStorage.getItem("bh-docs-view") === "list") updateParams({ view: "list" });
+    } catch {
+      /* storage unavailable */
+    }
+    // Only on first mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Mirror the keyword into ?q= once typing settles.
+  React.useEffect(() => {
+    const current = new URLSearchParams(window.location.search).get("q") ?? "";
+    const next = deferredQuery.trim();
+    if (current === next) return;
+    const t = setTimeout(() => updateParams({ q: next || null }), 300);
+    return () => clearTimeout(t);
+  }, [deferredQuery, updateParams]);
 
   // Bring a linked document (?highlight=) into view and optionally open at ?page=.
   React.useEffect(() => {
@@ -133,9 +178,7 @@ function DocumentsContent() {
 
   const reset = () => {
     setQuery("");
-    setFormat("all");
-    setSort("featured");
-    setCategory("all");
+    updateParams({ q: null, format: null, sort: null, category: null, highlight: null, page: null });
   };
 
   const selectClass =
@@ -196,7 +239,7 @@ function DocumentsContent() {
                 )}
               </div>
               <div className="flex gap-3">
-                <select value={format} onChange={(e) => setFormat(e.target.value as typeof format)} aria-label="File format" className={cn(selectClass, "flex-1 md:flex-none")}>
+                <select value={format} onChange={(e) => setFormat(e.target.value as FormatKey)} aria-label="File format" className={cn(selectClass, "flex-1 md:flex-none")}>
                   <option value="all">All formats</option>
                   <option value="pdf">PDF</option>
                   <option value="docx">Word (.docx)</option>
@@ -207,7 +250,7 @@ function DocumentsContent() {
                   <option value="oldest">Oldest first</option>
                   <option value="az">Title A–Z</option>
                 </select>
-                <div className="hidden rounded-xl border border-slate-300 p-1 sm:flex" role="group" aria-label="View">
+                <div className="flex shrink-0 rounded-xl border border-slate-300 p-1" role="group" aria-label="Layout">
                   {(["grid", "list"] as const).map((v) => {
                     const Icon = v === "grid" ? LayoutGrid : List;
                     return (
@@ -216,7 +259,7 @@ function DocumentsContent() {
                         key={v}
                         onClick={() => setView(v)}
                         aria-pressed={view === v}
-                        aria-label={`${v} view`}
+                        aria-label={v === "grid" ? "Card view" : "Compact list view"}
                         className={cn(
                           "flex h-8 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors",
                           view === v ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"

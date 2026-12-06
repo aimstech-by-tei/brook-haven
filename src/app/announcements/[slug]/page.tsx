@@ -1,8 +1,10 @@
+import * as React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Calendar, Clock, FileText, Mail } from "lucide-react";
-import { announcements, getAnnouncement } from "@/lib/announcements";
+import { findAnnouncementWithContext } from "@/lib/announcementHelpers";
+import { getAnnouncements, getManagementCompany } from "@/lib/cms";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { ShareActions } from "@/components/ui/ShareButton";
@@ -11,13 +13,10 @@ interface AnnouncementPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  return announcements.map((ann) => ({ slug: ann.slug }));
-}
-
 export async function generateMetadata({ params }: AnnouncementPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const data = getAnnouncement(slug);
+  const list = await getAnnouncements();
+  const data = findAnnouncementWithContext(list, slug);
   if (!data) return { title: "Announcement not found" };
   return {
     title: { absolute: `${data.announcement.title} | Brook Haven HOA` },
@@ -50,11 +49,30 @@ function Linkified({ text }: { text: string }) {
   );
 }
 
-export default async function AnnouncementDetailPage({ params }: AnnouncementPageProps) {
+function AnnouncementSkeleton() {
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 sm:px-6">
+      <div className="h-6 w-36 animate-pulse rounded bg-slate-200" />
+      <div className="h-10 w-3/4 animate-pulse rounded bg-slate-200" />
+      <div className="space-y-3 pt-4">
+        <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
+        <div className="h-4 w-5/6 animate-pulse rounded bg-slate-100" />
+        <div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" />
+      </div>
+    </div>
+  );
+}
+
+async function AnnouncementContent({ params }: AnnouncementPageProps) {
   const { slug } = await params;
-  const data = getAnnouncement(slug);
+  const [list, management] = await Promise.all([
+    getAnnouncements(),
+    getManagementCompany(),
+  ]);
+  const data = findAnnouncementWithContext(list, slug);
   if (!data) notFound();
   const { announcement, newer, older, related } = data;
+  const boardHref = management?.boardEmail ? `mailto:${management.boardEmail}` : "/contact";
 
   return (
     <article className="pb-16">
@@ -69,7 +87,7 @@ export default async function AnnouncementDetailPage({ params }: AnnouncementPag
             <Badge variant={announcement.important ? "warning" : "default"}>{announcement.category}</Badge>
             <span className="flex items-center gap-1.5">
               <Calendar className="h-4 w-4" />
-              <time dateTime={announcement.isoDate ?? announcement.year}>{announcement.displayDate}</time>
+              <time dateTime={announcement.isoDate}>{announcement.displayDate}</time>
             </span>
             <span className="flex items-center gap-1.5">
               <Clock className="h-4 w-4" /> {announcement.readingMinutes} min read
@@ -103,7 +121,7 @@ export default async function AnnouncementDetailPage({ params }: AnnouncementPag
               <ButtonLink href="/documents?category=minutes" size="sm">
                 <FileText className="h-4 w-4" /> Meeting minutes
               </ButtonLink>
-              <ButtonLink href="mailto:directors@brook-haven.org" variant="outline" size="sm">
+              <ButtonLink href={boardHref} variant="outline" size="sm">
                 <Mail className="h-4 w-4" /> Ask the board
               </ButtonLink>
             </div>
@@ -149,5 +167,13 @@ export default async function AnnouncementDetailPage({ params }: AnnouncementPag
         )}
       </div>
     </article>
+  );
+}
+
+export default function AnnouncementDetailPage(props: AnnouncementPageProps) {
+  return (
+    <React.Suspense fallback={<AnnouncementSkeleton />}>
+      <AnnouncementContent params={props.params} />
+    </React.Suspense>
   );
 }

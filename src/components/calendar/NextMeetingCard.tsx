@@ -6,8 +6,7 @@ import { useNow } from "@/lib/useNow";
 import { daysUntil, getUpcomingBoardMeetings } from "@/lib/calendar";
 import { AddToCalendarButton } from "@/components/ui/AddToCalendarButton";
 import { cn } from "@/lib/utils";
-
-const LOCATION = "Parkside Clubhouse & Google Meet";
+import type { BoardMeetingSchedule } from "@/types";
 
 function relative(days: number) {
   if (days === 0) return "Tonight";
@@ -15,27 +14,56 @@ function relative(days: number) {
   return `In ${days} days`;
 }
 
-export function meetingIcsEvents(dates: Date[]) {
+export function meetingIcsEvents(
+  dates: Date[],
+  schedule: BoardMeetingSchedule,
+  boardEmail?: string | null
+) {
   return dates.map((d) => {
     const end = new Date(d);
-    end.setHours(20, 30);
+    end.setHours(schedule.endHour, schedule.endMinute, 0, 0);
     return {
       uid: `board-${d.toISOString().slice(0, 10)}`,
       title: "Brook Haven HOA Board of Directors Meeting",
       start: d.toISOString(),
       end: end.toISOString(),
-      location: LOCATION,
-      description:
-        "Monthly board meeting with open resident forum. Request the virtual link from directors@brook-haven.org.",
+      location: schedule.location,
+      description: boardEmail
+        ? `Monthly board meeting with open resident forum. Request the virtual link from ${boardEmail}.`
+        : "Monthly board meeting with open resident forum.",
     };
   });
 }
 
 /** Compact "next board meeting" card with a live countdown. */
-export function NextMeetingCard({ className, upcoming = 3 }: { className?: string; upcoming?: number }) {
+export function NextMeetingCard({
+  className,
+  upcoming = 3,
+  schedule = null,
+  boardEmail = null,
+}: {
+  className?: string;
+  upcoming?: number;
+  schedule?: BoardMeetingSchedule | null;
+  boardEmail?: string | null;
+}) {
   const now = useNow();
-  const meetings = React.useMemo(() => (now ? getUpcomingBoardMeetings(upcoming, now) : []), [now, upcoming]);
+  const meetings = React.useMemo(
+    () => (now && schedule ? getUpcomingBoardMeetings(upcoming, now, schedule) : []),
+    [now, upcoming, schedule]
+  );
   const next = meetings[0];
+
+  if (!schedule) {
+    return (
+      <div className={cn("flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-xs", className)}>
+        <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Next board meeting</span>
+        <p className="mt-4 text-sm text-slate-500">
+          The monthly board meeting schedule has not been published yet.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-xs", className)}>
@@ -57,13 +85,13 @@ export function NextMeetingCard({ className, upcoming = 3 }: { className?: strin
         </div>
         <div className="min-w-0 space-y-1.5 text-sm">
           <p className="font-semibold text-slate-900">
-            {next ? next.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "Third Wednesday monthly"}
+            {next ? next.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : schedule.scheduleLabel}
           </p>
           <p className="flex items-center gap-1.5 text-slate-500">
-            <Clock className="h-3.5 w-3.5" /> 7:00 – 8:30 PM
+            <Clock className="h-3.5 w-3.5" /> {schedule.timeLabel}
           </p>
           <p className="flex items-center gap-1.5 text-slate-500">
-            <MapPin className="h-3.5 w-3.5" /> {LOCATION}
+            <MapPin className="h-3.5 w-3.5" /> {schedule.location}
           </p>
         </div>
       </div>
@@ -82,7 +110,7 @@ export function NextMeetingCard({ className, upcoming = 3 }: { className?: strin
       <div className="mt-auto flex flex-wrap gap-2 pt-5">
         <AddToCalendarButton
           filename="brook-haven-board-meetings.ics"
-          events={meetingIcsEvents(meetings)}
+          events={meetingIcsEvents(meetings, schedule, boardEmail)}
           label={meetings.length > 1 ? `Add next ${meetings.length} to calendar` : "Add to calendar"}
           className="flex-1"
         />

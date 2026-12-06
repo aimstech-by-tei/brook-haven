@@ -1,12 +1,20 @@
-export interface CalendarEvent {
-  id: string;
-  title: string;
-  date: string;
-  time: string;
-  location: string;
-  category: "Meeting" | "Service" | "Social" | "Maintenance";
-  description: string;
-}
+import type { BoardMeetingSchedule, CalendarEvent } from "@/types";
+
+export type { CalendarEvent };
+
+export const defaultBoardMeetingSchedule: BoardMeetingSchedule = {
+  scheduleLabel: "Third Wednesday of each month",
+  weekday: 3,
+  weekOfMonth: 3,
+  startHour: 19,
+  startMinute: 0,
+  endHour: 20,
+  endMinute: 30,
+  timeLabel: "7:00 – 8:30 PM",
+  location: "Parkside Clubhouse & Google Meet",
+  description:
+    "All homeowners are welcome. Each meeting opens with a resident forum where you can raise questions or concerns. To add an item to the agenda, email the board at least one week before the meeting.",
+};
 
 export const calendarEventsData: CalendarEvent[] = [
   {
@@ -17,6 +25,7 @@ export const calendarEventsData: CalendarEvent[] = [
     location: "Virtual (Google Meet) & Parkside Clubhouse",
     category: "Meeting",
     description: "Regular monthly session covering budget review, architectural appeals, vendor contracts, and open resident floor.",
+    order: 0,
   },
   {
     id: "event-2",
@@ -26,6 +35,7 @@ export const calendarEventsData: CalendarEvent[] = [
     location: "Parkside Clubhouse / Virtual Hybrid",
     category: "Meeting",
     description: "Annual presentation of financial statements, reserve study updates, committee recaps, and voting for open board seats.",
+    order: 1,
   },
   {
     id: "event-3",
@@ -35,6 +45,7 @@ export const calendarEventsData: CalendarEvent[] = [
     location: "Brook Haven Central Common Green",
     category: "Social",
     description: "Neighborhood volunteer planting day and spring common ground cleanup. Light refreshments provided.",
+    order: 2,
   },
   {
     id: "event-4",
@@ -44,6 +55,7 @@ export const calendarEventsData: CalendarEvent[] = [
     location: "Oakgrove Rd & Visitor Parking Bays",
     category: "Maintenance",
     description: "Notice will be distributed 72 hours prior with temporary alternative parking instructions.",
+    order: 3,
   },
 ];
 

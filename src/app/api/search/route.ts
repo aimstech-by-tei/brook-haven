@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const includeText = searchParams.get("includeText") === "true";
 
   const stats = getSectionIndexStats();
-  const response = performNaturalLanguageSearch(query, category);
+  const response = await performNaturalLanguageSearch(query, category);
   const results = response.results.slice(0, limit).map((item) => {
     if (includeText) return item;
     const { fullText: _omit, ...rest } = item;
@@ -39,8 +39,8 @@ export async function GET(request: NextRequest) {
     },
     {
       headers: {
-        // Results only change when the index is rebuilt and redeployed: let the CDN cache them.
-        "Cache-Control": "public, max-age=60, s-maxage=86400, stale-while-revalidate=604800",
+        // Short CDN window so CMS edits surface promptly while absorbing search bursts.
+        "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
       },
     }
   );

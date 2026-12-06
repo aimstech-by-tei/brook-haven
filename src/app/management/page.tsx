@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldCheck, MapPin, Phone, Mail, CreditCard, FileCheck, Clock, CheckCircle2, Landmark, AlertTriangle } from "lucide-react";
-import { managementCompanyData } from "@/data/board";
+import { getManagementCompany } from "@/lib/cms";
+import { formatPhoneHref } from "@/lib/trashSchedule";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -11,9 +12,30 @@ export const metadata: Metadata = {
   description: "Brook Haven HOA management company contact, assessment payment options and Virginia resale disclosure packages.",
 };
 
-const MAIL_TO = "Brook Haven HOA, 8809 Sudley Rd, Suite 204, Manassas, VA 20110";
+export default async function ManagementPage() {
+  const management = await getManagementCompany();
 
-export default function ManagementPage() {
+  if (!management) {
+    return (
+      <>
+        <PageHeader
+          eyebrow="Professional community management"
+          icon={ShieldCheck}
+          title="Management & dues"
+          description="Our managing agent, how to pay assessments, and how to request resale disclosure packages."
+          breadcrumbs={[{ label: "Community" }, { label: "Management & Dues" }]}
+        />
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+            Management company details have not been configured in the database yet.
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const phoneHref = `tel:${formatPhoneHref(management.phone)}`;
+
   return (
     <>
       <PageHeader
@@ -34,7 +56,7 @@ export default function ManagementPage() {
                   <ShieldCheck className="h-6 w-6" />
                 </div>
                 <div>
-                  <h2 className="font-bold leading-tight text-slate-900">{managementCompanyData.name}</h2>
+                  <h2 className="font-bold leading-tight text-slate-900">{management.name}</h2>
                   <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Managing agent</span>
                 </div>
               </div>
@@ -42,35 +64,35 @@ export default function ManagementPage() {
               <dl className="mt-6 space-y-4 text-sm">
                 <div className="flex gap-3">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <dd className="text-slate-700">{managementCompanyData.address}</dd>
+                  <dd className="text-slate-700">{management.address}</dd>
                 </div>
                 <div className="flex gap-3">
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <dd>
-                    <a href="tel:7035640534" className="font-semibold text-slate-900 hover:text-emerald-700">
-                      (703) 564-0534
+                    <a href={phoneHref} className="font-semibold text-slate-900 hover:text-emerald-700">
+                      {management.phone}
                     </a>
                   </dd>
                 </div>
                 <div className="flex gap-3">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <dd className="break-all">
-                    <a href={`mailto:${managementCompanyData.email}`} className="text-slate-900 hover:text-emerald-700">
-                      {managementCompanyData.email}
+                    <a href={`mailto:${management.email}`} className="text-slate-900 hover:text-emerald-700">
+                      {management.email}
                     </a>
                   </dd>
                 </div>
                 <div className="flex gap-3">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <dd className="text-slate-600">{managementCompanyData.officeHours}</dd>
+                  <dd className="text-slate-600">{management.officeHours}</dd>
                 </div>
               </dl>
 
               <div className="mt-6 space-y-2 border-t border-slate-100 pt-6">
-                <ButtonLink href={`mailto:${managementCompanyData.email}?subject=Brook%20Haven%20Management%20Inquiry`} className="w-full">
+                <ButtonLink href={`mailto:${management.email}?subject=Brook%20Haven%20Management%20Inquiry`} className="w-full">
                   <Mail className="h-4 w-4" /> Email management
                 </ButtonLink>
-                <ButtonLink href="tel:7035640534" variant="outline" className="w-full">
+                <ButtonLink href={phoneHref} variant="outline" className="w-full">
                   <Phone className="h-4 w-4" /> Call the office
                 </ButtonLink>
               </div>
@@ -79,7 +101,7 @@ export default function ManagementPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <h3 className="mb-3 text-sm font-bold text-slate-900">Management handles</h3>
               <ul className="space-y-2">
-                {managementCompanyData.servicesHandled.map((s) => (
+                {management.servicesHandled.map((s) => (
                   <li key={s} className="flex items-start gap-2 text-sm text-slate-600">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {s}
                   </li>
@@ -112,7 +134,7 @@ export default function ManagementPage() {
                     Automatic recurring ACH or one-time card payments through the management company&apos;s resident portal.
                   </p>
                   <ButtonLink
-                    href={`mailto:${managementCompanyData.email}?subject=Request%20Portal%20Access`}
+                    href={`mailto:${management.email}?subject=Request%20Portal%20Access`}
                     size="sm"
                     className="mt-4 w-fit"
                   >
@@ -128,13 +150,9 @@ export default function ManagementPage() {
                     Payable to <strong>Brook Haven HOA</strong>. Write your property address on the memo line.
                   </p>
                   <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-700">
-                    Brook Haven HOA
-                    <br />
-                    8809 Sudley Rd, Suite 204
-                    <br />
-                    Manassas, VA 20110
+                    {management.mailingAddress}
                   </div>
-                  <CopyButton text={MAIL_TO} label="Copy mailing address" className="mt-3 w-fit" />
+                  <CopyButton text={management.mailingAddress} label="Copy mailing address" className="mt-3 w-fit" />
                 </div>
               </div>
 
@@ -173,7 +191,7 @@ export default function ManagementPage() {
                 ))}
               </ol>
               <ButtonLink
-                href={`mailto:${managementCompanyData.email}?subject=Resale%20Disclosure%20Package%20Request`}
+                href={`mailto:${management.email}?subject=Resale%20Disclosure%20Package%20Request`}
                 variant="outline"
                 className="mt-6"
               >

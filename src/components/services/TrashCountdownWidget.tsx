@@ -3,19 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { Trash2, Recycle, Trees, Clock, AlertCircle } from "lucide-react";
+import {
+  deriveTrashSchedule,
+  formatPhoneHref,
+  ICS_BYDAY,
+  WEEKDAY_NAMES,
+  WEEKDAY_SHORT,
+  type DerivedDaySchedule,
+} from "@/lib/trashSchedule";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 import { AddToCalendarButton } from "@/components/ui/AddToCalendarButton";
-
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** 0 = Sunday. */
-const SCHEDULE: Record<number, { label: string; kinds: ("trash" | "recycling" | "yard")[] }> = {
-  2: { label: "Household Trash", kinds: ["trash"] },
-  3: { label: "Yard Waste", kinds: ["yard"] },
-  5: { label: "Trash & Recycling", kinds: ["trash", "recycling"] },
-};
+import type { CommunityService } from "@/types";
 
 const KIND_STYLE = {
   trash: { icon: Trash2, color: "text-emerald-400", dot: "bg-emerald-400" },
@@ -23,14 +22,17 @@ const KIND_STYLE = {
   yard: { icon: Trees, color: "text-amber-400", dot: "bg-amber-400" },
 };
 
-function nextPickup(now: Date) {
+function nextPickup(now: Date, scheduleByDay: Record<number, DerivedDaySchedule>) {
+  const keys = Object.keys(scheduleByDay);
+  if (keys.length === 0) return null;
   // After 9 PM, today's pickup is over – look from tomorrow.
   const startOffset = now.getHours() >= 21 ? 1 : 0;
   for (let i = startOffset; i < startOffset + 7; i++) {
     const day = (now.getDay() + i) % 7;
-    if (SCHEDULE[day]) return { day, inDays: i, ...SCHEDULE[day] };
+    if (scheduleByDay[day]) return { day, inDays: i, ...scheduleByDay[day] };
   }
-  return { day: 2, inDays: 0, ...SCHEDULE[2] };
+  const firstDay = Number(keys[0]);
+  return { day: firstDay, inDays: 0, ...scheduleByDay[firstDay] };
 }
 
 /** Next date (from today) that falls on the given weekday, at hour:min. */
@@ -41,38 +43,53 @@ function nextWeekday(now: Date, weekday: number, hour: number, min = 0) {
   return d;
 }
 
-export function TrashCountdownWidget({ className }: { className?: string }) {
+export function TrashCountdownWidget({
+  className,
+  services = [],
+  managementPhone,
+}: {
+  className?: string;
+  services?: CommunityService[];
+  managementPhone?: string | null;
+}) {
   const now = useNow();
-  const pickup = now ? nextPickup(now) : null;
+  const { scheduleByDay, provider, bulkPhone } = React.useMemo(
+    () => deriveTrashSchedule(services, managementPhone),
+    [services, managementPhone]
+  );
+  const hasSchedule = Object.keys(scheduleByDay).length > 0;
+  const pickup = now && hasSchedule ? nextPickup(now, scheduleByDay) : null;
 
   // Reminder events the evening before each pickup (bins out after 6 PM).
-  const reminders = now
-    ? [
-        { uid: "trash-tue", title: "Put out trash bins (Tuesday pickup)", weekday: 1, byday: "MO" },
-        { uid: "yard-wed", title: "Put out yard waste (Wednesday pickup)", weekday: 2, byday: "TU" },
-        { uid: "trash-fri", title: "Put out trash & recycling (Friday pickup)", weekday: 4, byday: "TH" },
-      ].map((r) => {
-        const start = nextWeekday(now, r.weekday, 18);
-        const end = new Date(start);
-        end.setMinutes(30);
-        return {
-          uid: r.uid,
-          title: r.title,
-          start: start.toISOString(),
-          end: end.toISOString(),
-          description: "Brook Haven HOA: bins may go out after 6:00 PM and must be stored by 9:00 PM on collection day.",
-          rrule: `FREQ=WEEKLY;BYDAY=${r.byday}`,
-        };
-      })
-    : [];
+  const reminders =
+    now && hasSchedule
+      ? Object.entries(scheduleByDay).map(([dayStr, sched]) => {
+          const pickupDay = Number(dayStr);
+          const eveDay = (pickupDay + 6) % 7;
+          const start = nextWeekday(now, eveDay, 18);
+          const end = new Date(start);
+          end.setMinutes(30);
+          return {
+            uid: `pickup-${pickupDay}`,
+            title: `Put out ${sched.label.toLowerCase()} (${WEEKDAY_NAMES[pickupDay]} pickup)`,
+            start: start.toISOString(),
+            end: end.toISOString(),
+            description:
+              "Brook Haven HOA: bins may go out after 6:00 PM and must be stored by 9:00 PM on collection day.",
+            rrule: `FREQ=WEEKLY;BYDAY=${ICS_BYDAY[eveDay]}`,
+          };
+        })
+      : [];
 
-  const headline = !pickup
-    ? "Checking the collection schedule…"
-    : pickup.inDays === 0
-      ? `Today: ${pickup.label}`
-      : pickup.inDays === 1
-        ? `Tomorrow: ${pickup.label}`
-        : `${DAY_NAMES[pickup.day]}: ${pickup.label}`;
+  const headline = !hasSchedule
+    ? "Collection schedule not configured yet"
+    : !pickup
+      ? "Checking the collection schedule…"
+      : pickup.inDays === 0
+        ? `Today: ${pickup.label}`
+        : pickup.inDays === 1
+          ? `Tomorrow: ${pickup.label}`
+          : `${WEEKDAY_NAMES[pickup.day]}: ${pickup.label}`;
 
   return (
     <div
@@ -88,30 +105,38 @@ export function TrashCountdownWidget({ className }: { className?: string }) {
         <div className="space-y-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
             <Clock className="h-3.5 w-3.5" />
-            Next collection · Republic Services
+            Next collection{provider ? ` · ${provider}` : ""}
           </div>
           <h3 className="text-2xl font-bold tracking-tight sm:text-3xl" aria-live="polite">
             {headline}
           </h3>
-          <p className="max-w-xl text-sm leading-relaxed text-emerald-50/70">
-            {pickup && pickup.inDays > 1 && <span className="font-semibold text-emerald-200">In {pickup.inDays} days. </span>}
-            Set bins out after <strong className="text-white">6:00 PM</strong> the evening before and store them out of view by{" "}
-            <strong className="text-white">9:00 PM</strong> on collection day.
-          </p>
-          <div className="pt-2">
-            <AddToCalendarButton
-              filename="brook-haven-trash-reminders.ics"
-              events={reminders}
-              label="Get weekly bin reminders"
-              variant="outline-dark"
-            />
-          </div>
+          {hasSchedule ? (
+            <>
+              <p className="max-w-xl text-sm leading-relaxed text-emerald-50/70">
+                {pickup && pickup.inDays > 1 && <span className="font-semibold text-emerald-200">In {pickup.inDays} days. </span>}
+                Set bins out after <strong className="text-white">6:00 PM</strong> the evening before and store them out of view by{" "}
+                <strong className="text-white">9:00 PM</strong> on collection day.
+              </p>
+              <div className="pt-2">
+                <AddToCalendarButton
+                  filename="brook-haven-trash-reminders.ics"
+                  events={reminders}
+                  label="Get weekly bin reminders"
+                  variant="outline-dark"
+                />
+              </div>
+            </>
+          ) : (
+            <p className="max-w-xl text-sm leading-relaxed text-emerald-50/70">
+              Collection days will appear here once trash, recycling, or yard waste services are published in the database.
+            </p>
+          )}
         </div>
 
         {/* Week strip */}
         <ol className="grid grid-cols-7 gap-1.5 sm:gap-2" aria-label="Weekly collection schedule">
-          {SHORT.map((d, i) => {
-            const sched = SCHEDULE[i];
+          {WEEKDAY_SHORT.map((d, i) => {
+            const sched = scheduleByDay[i];
             const isToday = now?.getDay() === i;
             const isNext = pickup?.day === i;
             return (
@@ -150,13 +175,15 @@ export function TrashCountdownWidget({ className }: { className?: string }) {
               {k === "yard" ? "Yard waste" : k}
             </span>
           ))}
-          <span className="flex items-center gap-1.5">
-            <AlertCircle className="h-3.5 w-3.5 text-amber-400" />
-            Bulk pickup by appointment:{" "}
-            <a href="tel:7035640534" className="font-semibold text-white hover:underline">
-              (703) 564-0534
-            </a>
-          </span>
+          {bulkPhone && (
+            <span className="flex items-center gap-1.5">
+              <AlertCircle className="h-3.5 w-3.5 text-amber-400" />
+              Bulk pickup by appointment:{" "}
+              <a href={`tel:${formatPhoneHref(bulkPhone)}`} className="font-semibold text-white hover:underline">
+                {bulkPhone}
+              </a>
+            </span>
+          )}
         </div>
         <Link href="/documents?highlight=doc-res-trash-2023" className="font-medium text-emerald-300 underline-offset-4 hover:text-white hover:underline">
           Resolution 1-2023 trash policy →

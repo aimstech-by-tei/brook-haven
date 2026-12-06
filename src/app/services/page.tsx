@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Sparkles, Phone, ShieldAlert, Droplet, Zap, Flame, Clock, Ban, PackageOpen, Siren } from "lucide-react";
-import { communityServicesData } from "@/data/services";
+import { getCommunityServices, getManagementCompany } from "@/lib/cms";
 import { ServiceCard } from "@/components/services/ServiceCard";
 import { TrashCountdownWidget } from "@/components/services/TrashCountdownWidget";
 import { PageHeader, SectionHeading } from "@/components/layout/PageHeader";
@@ -24,7 +24,12 @@ const RULES = [
   { icon: Ban, title: "Keep recycling clean", text: "No plastic bags in recycling bins. Flatten all cardboard boxes before setting them out." },
 ];
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const [services, management] = await Promise.all([
+    getCommunityServices(),
+    getManagementCompany(),
+  ]);
+
   return (
     <>
       <PageHeader
@@ -36,7 +41,7 @@ export default function ServicesPage() {
       />
 
       <div className="mx-auto max-w-7xl space-y-16 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-        <TrashCountdownWidget />
+        <TrashCountdownWidget services={services} managementPhone={management?.phone} />
 
         <section className="space-y-8">
           <SectionHeading eyebrow="Resolution 1-2023" title="Container rules" description="Adopted by the Board of Directors to keep streets clean and safe." />
@@ -62,11 +67,17 @@ export default function ServicesPage() {
 
         <section className="space-y-8">
           <SectionHeading eyebrow="Contracted providers" title="Community service providers" />
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {communityServicesData.map((service) => (
-              <ServiceCard key={service.id} service={service} />
-            ))}
-          </div>
+          {services.length > 0 ? (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {services.map((service) => (
+                <ServiceCard key={service.id} service={service} />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              No community services are currently listed.
+            </div>
+          )}
         </section>
 
         <section className="space-y-8">

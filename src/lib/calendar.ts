@@ -3,6 +3,8 @@
  * residents can add meetings and pickup reminders to their own calendars.
  */
 
+import type { BoardMeetingSchedule } from "@/types";
+
 /** The nth weekday of a month (weekday: 0 = Sunday). */
 export function nthWeekdayOfMonth(year: number, month: number, weekday: number, n: number) {
   const first = new Date(year, month, 1);
@@ -10,17 +12,27 @@ export function nthWeekdayOfMonth(year: number, month: number, weekday: number, 
   return new Date(year, month, 1 + offset + (n - 1) * 7);
 }
 
-/** Upcoming board meetings: third Wednesday of each month at 7:00 PM. */
-export function getUpcomingBoardMeetings(count = 3, from = new Date()) {
+/** Upcoming board meetings based on the configured monthly recurrence schedule. */
+export function getUpcomingBoardMeetings(
+  count = 3,
+  from = new Date(),
+  schedule?: Partial<BoardMeetingSchedule>
+) {
+  const weekday = schedule?.weekday ?? 3;
+  const weekOfMonth = schedule?.weekOfMonth ?? 3;
+  const startHour = schedule?.startHour ?? 19;
+  const startMinute = schedule?.startMinute ?? 0;
+  const endHour = schedule?.endHour ?? 20;
+  const endMinute = schedule?.endMinute ?? 30;
+
   const dates: Date[] = [];
   let y = from.getFullYear();
   let m = from.getMonth();
   while (dates.length < count) {
-    const d = nthWeekdayOfMonth(y, m, 3, 3);
-    d.setHours(19, 0, 0, 0);
-    // Keep today's meeting listed until it ends (8:30 PM).
+    const d = nthWeekdayOfMonth(y, m, weekday, weekOfMonth);
+    d.setHours(startHour, startMinute, 0, 0);
     const end = new Date(d);
-    end.setHours(20, 30);
+    end.setHours(endHour, endMinute, 0, 0);
     if (end >= from) dates.push(d);
     m += 1;
     if (m > 11) {

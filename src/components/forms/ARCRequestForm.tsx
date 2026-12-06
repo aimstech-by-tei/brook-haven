@@ -5,8 +5,6 @@ import { Download, CheckCircle2, AlertCircle, Send, FileCheck, Copy, Check, Mail
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
-const ARC_EMAIL = "brooksassemblagehoa@gmail.com";
-
 const CHECKLIST = [
   "Completed Architectural Change Request form (signed)",
   "Property plat / site diagram showing the location of the work",
@@ -99,7 +97,7 @@ function FieldWrap({
   );
 }
 
-export function ARCRequestForm() {
+export function ARCRequestForm({ arcEmail = null }: { arcEmail?: string | null } = {}) {
   const [fields, setFields] = React.useState<Fields>(EMPTY);
   const [touched, setTouched] = React.useState<Partial<Record<keyof Fields, boolean>>>({});
   const [ready, setReady] = React.useState<boolean[]>(CHECKLIST.map(() => false));
@@ -110,7 +108,9 @@ export function ARCRequestForm() {
   const readyCount = ready.filter(Boolean).length;
   const subject = `ARC Application – ${fields.projectType} – ${fields.address}`;
   const body = composeBody(fields, ready);
-  const mailto = `mailto:${ARC_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mailto = arcEmail
+    ? `mailto:${arcEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    : "#";
 
   const set = (key: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setFields((f) => ({ ...f, [key]: e.target.value }));
@@ -118,6 +118,7 @@ export function ARCRequestForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!arcEmail) return;
     if (Object.keys(errors).length) {
       setTouched({ name: true, address: true, email: true, phone: true, description: true });
       const first = Object.keys(errors)[0];
@@ -130,7 +131,7 @@ export function ARCRequestForm() {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`To: ${ARC_EMAIL}\nSubject: ${subject}\n\n${body}`);
+      await navigator.clipboard.writeText(`To: ${arcEmail ?? ""}\nSubject: ${subject}\n\n${body}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -225,7 +226,7 @@ export function ARCRequestForm() {
               <h3 className="text-xl font-bold text-slate-900">Your email is ready to send</h3>
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
                 We opened your email app with the request pre-filled and addressed to{" "}
-                <strong className="text-slate-900">{ARC_EMAIL}</strong>. Attach your signed application, plat and material
+                <strong className="text-slate-900">{arcEmail}</strong>. Attach your signed application, plat and material
                 specs, then press send.
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -299,9 +300,15 @@ export function ARCRequestForm() {
 
               <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-500">
-                  Opens your email app addressed to <span className="font-medium text-slate-700">{ARC_EMAIL}</span>.
+                  {arcEmail ? (
+                    <>
+                      Opens your email app addressed to <span className="font-medium text-slate-700">{arcEmail}</span>.
+                    </>
+                  ) : (
+                    "ARC contact email is not configured in the database yet."
+                  )}
                 </p>
-                <Button type="submit" size="lg">
+                <Button type="submit" size="lg" disabled={!arcEmail}>
                   <Send className="h-4 w-4" /> Prepare ARC email
                 </Button>
               </div>
